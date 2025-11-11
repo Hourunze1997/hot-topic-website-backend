@@ -151,6 +151,19 @@ func (impl *daoImpl) UpdateDoc(filter bson.M, v bson.M, version int) error {
 	return impl.updateDoc(filter, version, bson.M{mongoCmdSet: v})
 }
 
+func (impl *daoImpl) UpdateMany(filter bson.M, update bson.M) (int64, error) {
+	var count int64
+	err := impl.withContext(func(ctx context.Context) error {
+		r, err := impl.col.UpdateMany(ctx, filter, update)
+		if err != nil {
+			return err
+		}
+		count = r.ModifiedCount
+		return nil
+	})
+	return count, err
+}
+
 func (impl *daoImpl) ReplaceDoc(filter, doc bson.M) (string, error) {
 	docId := ""
 

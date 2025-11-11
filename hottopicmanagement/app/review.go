@@ -40,6 +40,40 @@ func (s *appService) checkInvokeForReview(community string) error {
 	return s.checkInvokeByTime(times, community)
 }
 
+func filterAndMarkResolved(dto TopicsToReviewDTO) (TopicsToReviewDTO, []string) {
+	filtered := TopicsToReviewDTO{}
+	resolved := make([]string, 0)
+
+	for _, topic := range dto.Selected {
+		if allDSClosed(topic.DiscussionSources) {
+			resolved = append(resolved, topic.Title)
+		} else {
+			filtered.Selected = append(filtered.Selected, topic)
+		}
+	}
+
+	for category, topics := range dto.Candidates {
+		for _, topic := range topics {
+			if allDSClosed(topic.DiscussionSources) {
+				resolved = append(resolved, topic.Title)
+			} else {
+				filtered.Candidates[category] = append(filtered.Candidates[category], topic)
+			}
+		}
+	}
+
+	return filtered, resolved
+}
+
+func allDSClosed(dss []domain.DiscussionSourceToReview) bool {
+	for _, ds := range dss {
+		if !ds.Closed {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *appService) GetTopicsToReview(community string) (TopicsToReviewDTO, error) {
 	if err := s.checkInvokeForReview(community); err != nil {
 		return TopicsToReviewDTO{}, err
@@ -48,9 +82,19 @@ func (s *appService) GetTopicsToReview(community string) (TopicsToReviewDTO, err
 	v, err := s.repoTopicsToReview.Find(community)
 	if err != nil && repository.IsErrorResourceNotFound(err) {
 		err = allerror.NewNotFoundError("no review data", err)
+		return TopicsToReviewDTO{}, err
 	}
 
-	return v, err
+	filtered, resolvedTopics := filterAndMarkResolved(v)
+
+	// 更新数据库
+	if len(resolvedTopics) > 0 {
+		if err := s.repoTopicsToReview.UpdateResolvedStatus(community, resolvedTopics); err != nil {
+			return TopicsToReviewDTO{}, err
+		}
+	}
+
+	return filtered, nil
 }
 
 func (s *appService) UpdateSelected(community string, cmd *CmdToUpdateSelected) error {

@@ -20,6 +20,7 @@ type RepoTopicsToReview interface {
 	NewId() string
 	Add(string, *domain.TopicsToReview) error
 	Find(string) (domain.TopicsToReview, error)
+	UpdateResolvedStatus(string, []string) error
 	SaveSelected(string, *domain.TopicsToReview) error
 	FindSelected(string) (domain.TopicsToReview, error)
 }

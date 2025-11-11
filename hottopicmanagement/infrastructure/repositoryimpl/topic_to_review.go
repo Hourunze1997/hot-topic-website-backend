@@ -57,6 +57,26 @@ func (impl *topicToReview) Find(community string) (domain.TopicsToReview, error)
 	return do.toTopicsToReview(), nil
 }
 
+func (impl *topicToReview) UpdateResolvedStatus(community string, topicTitles []string) error {
+	filter := bson.M{
+		fieldCommunity: community,
+		"$or": []bson.M{
+			{"selected.title": bson.M{"$in": topicTitles}},
+			{"candidates.title": bson.M{"$in": topicTitles}},
+		},
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"selected.$.resolved":   true,
+			"candidates.$.resolved": true,
+		},
+	}
+
+	_, err := impl.dao.UpdateMany(filter, update)
+	return err
+}
+
 func (impl *topicToReview) FindSelected(community string) (domain.TopicsToReview, error) {
 	var do topicsToReviewDO
 
